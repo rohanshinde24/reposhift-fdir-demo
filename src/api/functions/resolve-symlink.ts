@@ -19,19 +19,18 @@ const resolveSymlinksAsync: ResolveSymlinkFunction = function (
   } = state;
   queue.enqueue();
 
-  fs.realpath(path, (error, resolvedPath) => {
-    if (error) return queue.dequeue(suppressErrors ? null : error, state);
+  const onError = (error: NodeJS.ErrnoException) =>
+    queue.dequeue(suppressErrors ? null : error, state);
 
-    fs.stat(resolvedPath, (error, stat) => {
-      if (error) return queue.dequeue(suppressErrors ? null : error, state);
-
+  fs.promises.realpath(path).then((resolvedPath) => {
+    fs.promises.stat(resolvedPath).then((stat) => {
       if (stat.isDirectory() && isRecursive(path, resolvedPath, state))
         return queue.dequeue(null, state);
 
       callback(stat, resolvedPath);
       queue.dequeue(null, state);
-    });
-  });
+    }, onError);
+  }, onError);
 };
 
 const resolveSymlinks: ResolveSymlinkFunction = function (
