@@ -27,11 +27,16 @@ const walkAsync: WalkDirectoryFunction = (
 
   // Perf: Node >= 10 introduced withFileTypes that helps us
   // skip an extra fs.stat call.
-  fs.readdir(crawlPath || ".", readdirOpts, (error, entries = []) => {
-    callback(entries, directoryPath, currentDepth);
-
-    state.queue.dequeue(state.options.suppressErrors ? null : error, state);
-  });
+  fs.promises.readdir(crawlPath || ".", readdirOpts).then(
+    (entries) => {
+      callback(entries, directoryPath, currentDepth);
+      state.queue.dequeue(null, state);
+    },
+    (error: NodeJS.ErrnoException) => {
+      callback([], directoryPath, currentDepth);
+      state.queue.dequeue(state.options.suppressErrors ? null : error, state);
+    }
+  );
 };
 
 const walkSync: WalkDirectoryFunction = (
